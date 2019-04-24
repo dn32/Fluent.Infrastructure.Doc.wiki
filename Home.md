@@ -1,26 +1,178 @@
-Fluent.Infrastructure is an Open source infrastructure that unites **Controller**, **Service**, **Repository**, **Validation** and automation integration testing with the aim of accelerating the development of organized systems, causing major operations become simple and quick to implement.
 
-Cache control and logic exclusion are supported simply.
+# Fluent Architecture
+#### Uma arquitetura que pretende simplificar a forma como se escreve códigos para o dia-a-dia
+Ferramentas necessárias:
+- Visual Studio 2015/2017
 
-Find, Add, Update and Remove are the basic operations that do not require addition to files to run on your system.
+---
 
-[<img src="https://github.com/dn32/Fluent.Infrastructure.Doc/blob/master/Docs/Flowchart%20activity%20of%20basic%20implementation.png" alt="Flowchart activity of basic implementation">](https://raw.githubusercontent.com/dn32/Fluent.Infrastructure.Doc/master/Docs/Flowchart%20activity%20of%20basic%20implementation.png)
+### 1° Passo:
+Crie uma aplicação web por meio do Visual Studio, utilizando o **Net Framework 4.6.1**, ou **~~Net Core 2.1~~**.
 
-Fluent Infrastructure supports the following platforms:
+### 2° Passo:
+Adicione a referencia do pacote ao seu projeto por meio do gerenciador de pacotes do nuget
+```nuget
+Install-Package Fluent.Architecture
+```
+*Veja a última versão disponível em [Nuget](https://www.nuget.org/packages/Fluent.Architecture/)*
 
-* .NET 4.6.1
+### 3° Passo:
+Adicione a chave de endereço do banco de dados no *web.config* da aplicação dentro da tag *configuration*, logo após a tag *configSections*. `Em net core, faça o equivalente, considerando o passo seguinte.`
+Informe os dados corretos de conexão com SQL Server e um nome para um banco de dados que ainda não existe. O banco de dados será criado pela aplicação.
+```XML
+<connectionStrings>
+    <add name="DefaultConnection" connectionString="Data Source=localhost\SQLEXPRESS; Database=test_db; Integrated Security=True" providerName="System.Data.SqlClient" />
+</connectionStrings>
+```
+### 4° Passo:
+Inicialize a arquitetura por meio do método de start de sua aplicação no global.asax.cs ou equivalente, informando a string de conexão do banco de dados:
 
-New to Fluent Infrastructure? Check out the [[Getting Started|https://github.com/dn32/Fluent.Infrastructure.Doc/wiki/Getting-Started]] page first.
+```C++
+public class WebApiApplication : System.Web.HttpApplication
+{
+    protected void Application_Start()
+    {
+        var connectionString = ConfigurationManager.ConnectionStrings["DefaultConnection"].ConnectionString;
+        Fluent.Architecture.Setup.Initialize(connectionString, createDatabaseIfNotExists: true);
+    }
+}
+```
+### 5º Passo:
+Crie uma entidade:
+```C++
+using System.ComponentModel.DataAnnotations.Schema;
+using Fluent.Architecture.Attributes;
+using Fluent.Architecture.Model;
 
-# General Features
-* [[Home]]
-* [[Model]]
-* [[Using AutoMapper on models]]
-* [[DbContext]]
-* [[Controller]]
-* [[Using AutoMapper on models]]
-* [[Using specific services]]
-* [[Using specific validations]]
-* [[Using specific repositories]]
+[Table("Users")]
+public class User : FluentEntity
+{
+    public int Id { get; set; }
+    
+    public string Name { get; set; }
+    
+    [FluentUniqueKey]
+    public string Email { get; set; }
+}
+```
 
-[<img src="https://github.com/dn32/Fluent.Infrastructure.Doc/blob/master/Docs/Flowchart%20activity%20of%20advanced%20implementation.png" alt="Flowchart activity of advanced implementation">](https://raw.githubusercontent.com/dn32/Fluent.Infrastructure.Doc/master/Docs/Flowchart%20activity%20of%20advanced%20implementation.png)
+### 6° passo:
+Crie um controller com os métodos conforme abaixo:
+```C++
+using System.Web.Mvc;
+using Fluent.Architecture.Controllers;
+
+public class UserController : FluentController<User>
+{
+    public JsonResult Add(User user)
+    {
+		 return Json(Service.Add(user));
+    }
+    
+    public JsonResult GetUserById(int id)
+    {
+        return Json(Service.Find(new User { Id = id }));
+    }
+}
+```
+
+Execute a aplicação e famos fazer um cadastro de usuário como no exemplo abaixo:
+
+http://localhost:9054/User/Add?Name=Max&Email=max@mail.com
+
+>Altere a porta de 9054 para a porta designada pelo Visual Studio para sua aplicação.
+>Note que estamos utilizando o método GET para cadastro apenas para exemplo, mas basta decorar o método com HttpPost para restringir a Post.`
+
+O resultado:
+```C++
+{
+   Id:  1,
+   Name:  "Max",
+   Email:  "max@mail.com"
+}
+```
+Para consultar a entidade cadastrada, utilize a url como a seguir:  Exemplo: http://localhost:13608/User/GetUserById?id=1
+
+### 7° Passo:
+Crie um specification
+```C++
+public class UserByEmail : FluentSpecification<User>
+{
+    private readonly string _email;
+
+    public UserByEmail(TransactionalService service, string email) : base(service)
+    {
+        _email = email;
+    }
+
+    public override Expression<Func<User, object>> Order()
+    {
+        return x => x.Name;
+    }
+
+    public override IQueryable<User> Spec(IQueryable<User> query)
+    {
+        return query.Where(x => x.Email.Equals(_email, System.StringComparison.InvariantCultureIgnoreCase));
+    }
+}
+```
+
+### 8° passo:
+Adicione esse novo método ao seu controller:
+```C++
+ public JsonResult GetUserByEMail(string email)
+ {
+     return Json(Service.FirstOrDefault(new UserByEmail(Service, email)), JsonRequestBehavior.AllowGet);
+ }
+```
+Execute a aplicação e acesse o endereço da aplicação.
+Exemplo: http://localhost:13608/User/GetUserByEMail?Email=max@mail.com
+
+---
+
+### 9° passo:
+Adicione o filtro **FluentExceptionHandlerAttribute** de controle de exceções à classe FilterConfig ou equivalente, ficando como a seguir:
+
+```C++
+using Fluent.Architecture.Filters;
+
+public class FilterConfig
+{
+    public static void RegisterGlobalFilters(GlobalFilterCollection filters)
+    {
+        filters.Add(new HandleErrorAttribute());
+        filters.Add(new FluentExceptionHandlerAttribute());
+    }
+}
+```
+Note que ao executar a insersão novamente teremos um erro serializado em Json.
+
+Execute e tente: http://localhost:9054/User/Add?Name=Max&Email=max@mail.com
+
+```C++
+{
+    Message:  "An entity with any of these keys already exists in the database: {Id:0}, {Email:'max@mail.com'}",
+    ValidationError:  true
+}
+```
+O erro de validação refere-se ao e-mail repetido no banco de dados. Quando decoramos a propriedade Email de User com **FluentUniqueKey**, informamos para o sistema que não é permitido duplicação do valor desse campo.
+
+Veja mais sobre validação em [Validação](Validação).
+
+### Está tudo pronto para iniciar o trabalho.
+---
+Não é obrigatória a criação de mais nenhum arquivo para o funcionamento básico da entidade *User*, mas se for necessário tratar uma regra de validação, regra de negócio, ou algo mais específico, faz-se necessário criar itens customizador.
+
+É necessário entender cada ponto da arquitetura para executar com sucesso os procedimentos necessários para o desenvolvimento de um sistema limpo e bem feito com ela.
+Vamos fazer uma abordagem mais detalhada nos próximos tópicos.
+
+Sempre no rodapé da página será apresentado o item que deve ser visto após o atual para facilitar a sequência de atendimento.
+
+Para facilitar o fluxo de aprendizado, sempre que uma informação não necessária para o entendimento geral da arquitetura, esse será marcado como Referência.
+Veja um exemplo abaixo:
+
+> **Referência**:
+> Informações de referência são para consulta em momentos de necessidade e não para aprendizado imediato.
+
+---
+Pra prosseguir, veja o item [Entidade](Entidade)
