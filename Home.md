@@ -1,256 +1,151 @@
 # Fluent Architecture
-#### Uma arquitetura que pretende simplificar a forma como se escreve códigos para o dia-a-dia
 
-# [Veja os exemplos clicando aqui](https://github.com/dn32/Fluent.Infrastructure.Doc/tree/master/Samples)
+
+#### [Veja os exemplos clicando aqui](https://github.com/dn32/Fluent.Infrastructure.Doc/tree/master/Samples)
 
 Ferramentas necessárias:
 - Visual Studio 2017/2019 ou Visual Studio Code
 
 ---
 
-### 1° Passo:
-Crie uma aplicação web por meio do Visual Studio.
 Os seguintes frameworks são compatíveis:
- - **Net Framework 4.6.1**
- - **Net Core 2.1**
  - **Net Core 2.2**
+ - **Net Core 3.0 _(recomendado)_**
 
-### 2° Passo:
-Adicione a referencia do pacote ao seu projeto por meio do gerenciador de pacotes do nuget
+---
 
-```nuget
+Exemplificamos por meio um projeto, uma api simples. 
+O código fonte desse exemplo está dispoível aqui: [SimpleHelloWorld](https://github.com/dn32/Fluent.Infrastructure.Doc/tree/master/Samples/01-SimpleHelloWorld)
+
+Fazendo uso de uma única entidade e tendo acesso a vários end-points.
+
+Seguem os passos para o desenvolvimento desse projeto:
+
+#### 1. Criação de um novo projeto do tipo Asp.Net Core - API
+#### 2. Instalação dos pacotes da arquitetura
+````Nuget
 Install-Package Fluent.Architecture.Core
+Install-Package Fluent.Architecture.Core.Doc
 Install-Package Fluent.Architecture.EntityFramework
-```
-Escolha os pacotes abaixo de acordo com os bancos de dados a serem usados na aplicação:
-```nuget
-Install-Package Fluent.Architecture.EntityFramework.MySQL
-Install-Package Fluent.Architecture.EntityFramework.Oracle
-Install-Package Fluent.Architecture.EntityFramework.PostgreSQL
-Install-Package Fluent.Architecture.EntityFramework.SqlServer
-```
+Install-Package Fluent.Architecture.EntityFramework.SqLite
+````
+| Pacote| Recurso|
+| ------------- |-------------|
+|**Core** | O núcleo da arquitetura|
+|**Core.Doc** | O pacote de documentação da API|
+|**EntityFramework** | O pacote de dependências do Entity Framework|
+|**EntityFramework.SqLite** | O pacote de dependências do Entity Framework para SqLite|
 
-### 3° Passo:
-Crie uma classe que será responsável pela inicialização da arquitetura, conforme exemplo abaixo:
-```C#
+___
+
+#### 3. Inicialização da arquitetura
+````CSharp
 using Fluent.Architecture;
 using Fluent.Architecture.EntityFramework;
-using Fluent.Architecture.EntityFramework.PostgreSQL;
-using System;
+using Fluent.Architecture.EntityFramework.SqLite;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 
-using Fluent.Architecture;
-using Fluent.Architecture.EntityFramework;
-using Fluent.Architecture.EntityFramework.MySQL;
-using System;
-
-public class ArchitectureInit
+public class Startup
 {
-    public static void Setup(IServiceProvider serviceProvider)
+    public void ConfigureServices(IServiceCollection services)
     {
-        Fluent.Architecture.Setup
-        .Init()
-        .SetServiceProvider(serviceProvider)
-        .UseEntityFramework()
-        .AddConnectionString("Server=localhost;Database=testDb;Uid=root;Pwd=admin;", createDatabaseIfNotExists: true, typeof(EfContextMySQL))
-        .Build()
-        .Run();
-    }
-}
-```
+        var jsonSerializerSettings = new JsonSerializerSettings { ContractResolver = new CamelCasePropertyNamesContractResolver() };
 
-### 4º Passo:
-À partir do Startup de sua aplicação, inicialize a arquitetura:
-
-#### Exemplo no .Net Core
-```C#
-...
-public void Configure(IApplicationBuilder app, IHostingEnvironment env)
-{
-    if (env.IsDevelopment())
-    {
-        app.UseDeveloperExceptionPage();
+        /* 1. Startup Architecture */
+        services
+            .AddMvc()
+            .AddNewtonsoftJson(options => options.SerializerSettings.ContractResolver = new CamelCasePropertyNamesContractResolver())
+            .AddFluentArchitecture(jsonSerializerSettings)
+            .UseEntityFramework()
+            .AddConnectionString("Data Source=SimpleHelloWorld.db;", createDatabaseIfNotExists: true, typeof(EfContextSqLite))
+            .Build()
+            .AddFluentDoc();
     }
 
-    app.UseMvc();
-
-    Inicializacao.Inicialize(app.ApplicationServices); //A inicialização da arquitetura
-}
-...
-```
-#### Exemplo no .Net Framework
-```C#
-
-public class WebApiApplication : System.Web.HttpApplication
-{
-    protected void Application_Start()
+    public void Configure(IApplicationBuilder app)
     {
-        Inicializacao.Inicialize(null); //A inicialização da arquitetura
+        app.UseRouting();
+        app.UseEndpoints(endpoints => endpoints.MapControllers());
+
+        /* 2. Use Architecture documentation */
+        app.UseFluentDoc();
     }
 }
-```
+````
 
-### 5º Passo:
-Crie uma entidade:
-```C#
+| Método| Recurso|
+| ------------- |-------------|
+| **AddFluentArchitecture**|Indica o início da arquitetura|
+| **UseEntityFramework**       |  Indica o uso de Entity Framework pela arquitetura|
+| **AddConnectionString** | Adiciona uma conexão de banco de dados à arquitetura. Vaja as opções de conexão em [Conexões de banco de dados](conexoes)|
+|**Build** | Valida a arquitetura e inicializa os tipos dinâmicos|
+|**AddFluentDoc** | Indica o início da documentação para API|
+|**UseFluentDoc** | Inicializa a documentação de API|
+
+___
+
+#### 4. Criação de uma entidade
+````CSharp
+using Fluent.Architecture.Core.Models;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-using Fluent.Architecture.Attributes;
-using Fluent.Architecture.Entities;
-using Fluent.Architecture.EntityFramework;
 
-[Table("Users"), DbType(FluentDbType.MYSQL)]
 public class User : FluentEntity
 {
     [Key]
-    public int Code { get; set; }
+    public long Code { get; set; }
 
-    [FluentUniqueKey]
     public string Email { get; set; }
 
     public string Name { get; set; }
 }
-```
-> Note que usamos o atributo _Table_ para indicar o nome da tabela do banco de dados e o atributo _DbType_ para indicar o tipo de banco de dados a ser usado por essa entidade.
-> Uma entidade sempre deve ser criada para um tipo de banco de dados específico. Em casos em que se deseja criar um Model e não uma entidade, deve se tratar de forma um pouco diferente. Veja mais em:  [Entidade](Entidade)
+````
 
-### 6° passo:
-Crie um controller  conforme abaixo:
-```C++
-using Fluent.Architecture.Controllers;
-using Microsoft.AspNetCore.Mvc;
+**FluentEntity** Indica que essa é uma entidade real para a arquitetura.
+Entidades reais são automaticamente mapeadas para o banco de dados e API. Veja mais sobre entidades em [Entidade](entidade).
 
-[Route("api/[Controller]")]
-public class UserController : FluentController<User>
+Ao executar essa aplicação, um end-point é disponibilizado no endereço: http://localhost:5000/FluentDoc
+
+Ao acessar o end-point, percebe-se que um serviço do tipo User se torna disponível, 
+de forma a permitir acesso a vários endpoints dessa entidade.
+
+Segue alguns exemplos de end-points disponíveis:
+
+http://localhost:5000/api/User/ExampleData
+
+```Json
 {
-    // GET api/controller?code=123
-    [HttpGet]
-    public User Find([FromQuery] User entity)
-    {
-        return Service.Find(entity);
-    }
+    "code":672948546,
+    "email":"JOYJK8IjlB2R31EMLuIbhp1YdRAVnknitpr8uhISttDWtBSzzmDJIFucVAo17w5B",
+    "name":"WUhNJEamlzqwmeoc8KeAgeZn4Pmu1PT5xB8ZcEpuLagSX6y0VM1xS5e132R3bptW"
+}
+```
+http://localhost:5000/api/User/Count
 
-    // GET api/controller/Count
-    [HttpGet("Count")]
-    public object Count()
-    {
-        return Service.Count();
-    }
-
-    // POST api/controller
-    [HttpPost]
-    public User Add([FromBody] User entity)
-    {
-        return Service.Add(entity);
-    }
-
-    // PUT api/controller
-    [HttpPut]
-    public User Update([FromBody] User entity)
-    {
-        return Service.Update(entity);
-    }
-
-    // DELETE api/controller
-    [HttpDelete]
-    public User Remove([FromBody] User entity)
-    {
-        return Service.Remove(entity);
-    }
-
-    // DELETE api/controller/RemoveRange
-    [HttpDelete("RemoveRange")]
-    public void RemoveRange([FromBody] User[] entidades)
-    {
-        Service.RemoveRange(entidades);
-    }
+```Json
+{
+    "data": 0
 }
 ```
 
-Todos os métodos do controller estão prontos para serem executados.
-Execute a aplicação e teste os métodos.
-Baixe o template o template do link abaixo e importe no seu postman para facilitar os testes.
-[Template para importação](https://github.com/dn32/Fluent.Architecture/blob/master/Fluent.Architecture.Sample.API/postman/postman-user-v1.json)
+http://localhost:5000/api/User/List
 
-### 7° Passo:
-Crie uma especificação de consulta
-```C#
-using System;
-using System.Linq;
-using Fluent.Architecture.Specifications;
-
-public class UserByEmailSpec : FluentSpecification<User>
+```Json
 {
-    public string Email { get; set; }
-
-    public UserByEmailSpec AddParameter(string email)
-    {
-        Email = email;
-        return this;
-    }
-
-    public override IQueryable<User> Where(IQueryable<User> query)
-    {
-        return query.Where(x => x.Email.Equals(Email, StringComparison.InvariantCultureIgnoreCase));
-    }
-
-    public override IOrderedQueryable<User> Order(IQueryable<User> query)
-    {
-        return query.OrderBy(x => x.Name);
-    }
-}
-```
-> Uma especificação define um modelo de consulta e pode ser utilizada em vários métodos do FluentService<>.
-
-### 8° passo:
-Adicione esse novo método ao seu controller:
-```C#
-[HttpGet("GetUserByEMail")]
-public User GetUserByEMail(string email)
-{
-    var spec = CreateSpec<UserByEmailSpec>().AddParameter(email);
-    return Service.FirstOrDefault(spec);
-}
-```
-Execute a aplicação e acesse o endereço da aplicação.
-Exemplo: http://localhost:5000/api/user/GetUserByEMail?email=dn@dn32.com.br
-
----
-
-### 9° passo:
-Adicione o filtro **FluentExceptionHandlerAttribute** de controle de exceções à classe FilterConfig ou equivalente, ficando como a seguir:
-
-#### Exemplo no .Net Core
-```C#
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddMvc(options => options.Filters.Add(new FluentExceptionHandlerAttribute()));
+    "pagination": {
+        "totalQuantityOfItems": 0,
+        "startAtZero": true,
+        "skip": 0,
+        "itemsPerPage": 20,
+        "currentPage": 0,
+        "numberOfPages": 0
+    },
+    "data": []
 }
 ```
 
-#### Exemplo no .Net Framework
-```C#
-using Fluent.Architecture.Filters;
 
-public class FilterConfig
-{
-    public static void RegisterGlobalFilters(GlobalFilterCollection filters)
-    {
-        filters.Add(new HandleErrorAttribute());
-        filters.Add(new FluentExceptionHandlerAttribute());
-    }
-}
-```
-Eventuais erros agora serão apresentados da seguinte forma:
-```C++
-{
-    Message:  "An entity with any of these keys already exists in the database: {Id:0}, {Email:'max@mail.com'}",
-    ValidationError:  true
-}
-```
-O erro de validação refere-se ao e-mail repetido no banco de dados. Quando decoramos a propriedade Email de User com **FluentUniqueKey**, informamos para o sistema que não é permitido duplicação do valor desse campo.
-
-Veja mais sobre validação em [Validação](Validação).
-
+Ao acessar pela primeira ver um end-point que necessida de acesso ao banco de dados, um banco de dados é criado de acordo com a string de conexão fornecida
 ### Está tudo pronto para iniciar o trabalho.
 ---
 Não é obrigatória a criação de mais nenhum arquivo para o funcionamento básico da entidade *User*, mas se for necessário tratar uma regra de validação, regra de negócio, ou algo mais específico, faz-se necessário criar itens customizador.
@@ -268,3 +163,5 @@ Veja um exemplo abaixo:
 
 ---
 Pra prosseguir, veja o item [Entidade](Entidade)
+
+>Ultima atualização: 14/010/2019
