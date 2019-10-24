@@ -148,14 +148,19 @@ http://localhost:5000/api/User/List
 Ao acessar pela primeira ver um end-point que necessida de acesso ao banco de dados, um banco de dados é criado de acordo com a string de conexão fornecida
 ### Está tudo pronto para iniciar o trabalho.
 ---
-Não é obrigatória a criação de mais nenhum arquivo para o funcionamento básico da entidade *User*, mas se for necessário tratar uma regra de validação, regra de negócio, ou algo mais específico, faz-se necessário criar itens customizador.
+Não é obrigatória a criação de mais nenhum arquivo para o funcionamento básico da entidade *User*, 
+mas se for necessário tratar uma regra de validação, regra de negócio, ou algo mais específico, 
+faz-se necessário criar itens customizador. Veremos como criar cada um deles mais adiante.
 
-É necessário entender cada ponto da arquitetura para executar com sucesso os procedimentos necessários para o desenvolvimento de um sistema limpo e bem feito com ela.
+É necessário entender cada ponto da arquitetura para executar com sucesso os procedimentos necessários 
+para o desenvolvimento de um sistema limpo e bem feito com ela.
 Vamos fazer uma abordagem mais detalhada nos próximos tópicos.
 
-Sempre no rodapé da página será apresentado o item que deve ser visto após o atual para facilitar a sequência de atendimento.
+Sempre no rodapé da página será apresentado o item que deve ser visto após o atual para 
+facilitar a sequência de atendimento.
 
-Para facilitar o fluxo de aprendizado, sempre que uma informação não necessária para o entendimento geral da arquitetura, esse será marcado como Referência.
+Para facilitar o fluxo de aprendizado, sempre que uma informação não necessária 
+para o entendimento geral da arquitetura, esse será marcado como Referência.
 Veja um exemplo abaixo:
 
 > **Referência**:
@@ -163,5 +168,3 @@ Veja um exemplo abaixo:
 
 ---
 Pra prosseguir, veja o item [Entidade](Entidade)
-
->Ultima atualização: 14/010/2019
