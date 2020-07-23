@@ -7,6 +7,4 @@
     * [Paginação](Paginação)
     * [HttpContext](HttpContext)
 * [Validação](Validação)
-* [Repositório -pendente-](Repositório)
 * [Traduções](Traduções)
-* [Propagação -pendente-](Propagação)
